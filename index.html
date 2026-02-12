@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Mirror | Time Capsule for Engineers</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.4.4/lz-string.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Space+Mono:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .font-mono {
+            font-family: 'Space Mono', monospace;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+
+        /* Animations */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .polaroid-shadow {
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Input styling */
+        textarea:focus {
+            outline: none;
+            border-color: #818cf8;
+            box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- Constants & Data ---
+        const QUESTIONS = [
+            {
+                id: 'q1',
+                title: "The Knowledge Gap",
+                prompt: "What is the one technical concept or tool you hear people talk about that you are currently too afraid to ask about?",
+                intent: "Tracks the moving goalpost of technical confidence."
+            },
+            {
+                id: 'q2',
+                title: "The Imposter",
+                prompt: "On a scale of 1-10, how much did you feel like you didn't belong in the room this week? Why?",
+                intent: "Tracks emotional resilience and confidence."
+            },
+            {
+                id: 'q3',
+                title: "The Trophy",
+                prompt: "What is the single piece of code or feature you shipped this year that made you feel the most proud?",
+                intent: "Forces celebration of a win."
+            },
+            {
+                id: 'q4',
+                title: "The North Star",
+                prompt: "Think of the engineer you admire most. What is the one specific skill they have that you want to steal?",
+                intent: "Identifies values and aspirations."
+            },
+            {
+                id: 'q5',
+                title: "The Prediction",
+                prompt: "Complete this sentence: By this time next year, I will finally have stopped worrying about...",
+                intent: "A direct message to future self."
+            }
+        ];
+
+        // --- Utility Functions ---
+        
+        // Generate a unique ID for the capsule
+        const generateId = () => Math.random().toString(36).substring(2, 15);
+
+        // --- Components ---
+
+        // 1. Landing Screen
+        const LandingScreen = ({ onStart, onScan }) => (
+            <div className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0">
+                    <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-600 rounded-full mix-blend-multiply filter blur-[128px] opacity-40 animate-float"></div>
+                    <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-600 rounded-full mix-blend-multiply filter blur-[128px] opacity-40 animate-float" style={{animationDelay: '2s'}}></div>
+                </div>
+
+                <div className="z-10 text-center px-6 max-w-2xl">
+                    <div className="mb-6 inline-block p-3 rounded-full bg-slate-800/50 border border-slate-700">
+                        <span className="text-indigo-400 font-mono text-sm tracking-widest uppercase">Digital Time Capsule</span>
+                    </div>
+                    <h1 className="text-5xl md:text-7xl font-bold mb-6 tracking-tight text-white">
+                        The <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">Mirror</span>
+                    </h1>
+                    <p className="text-lg text-slate-400 mb-10 leading-relaxed">
+                        A zero-maintenance self-reflection tool for engineers. <br/>
+                        Capture who you are today. Compare with who you become tomorrow.
+                    </p>
+                    
+                    <div className="flex flex-col md:flex-row gap-4 justify-center">
+                        <button 
+                            onClick={onStart}
+                            className="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-semibold transition-all transform hover:scale-105 shadow-lg shadow-indigo-500/25"
+                        >
+                            Create New Capsule
+                        </button>
+                        <button 
+                            onClick={onScan}
+                            className="px-8 py-4 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg font-semibold transition-all"
+                        >
+                            I have a QR Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // 2. Question Wizard
+        const QuestionWizard = ({ onComplete }) => {
+            const [step, setStep] = useState(0);
+            const [answers, setAnswers] = useState({});
+            const [input, setInput] = useState("");
+
+            const currentQ = QUESTIONS[step];
+            const progress = ((step) / QUESTIONS.length) * 100;
+
+            const handleNext = () => {
+                if (!input.trim()) return;
+                
+                const newAnswers = { ...answers, [currentQ.id]: inputRef = useRef(null);
+
+            useEffect(() => {
+                setInput(answers[currentQ.id] || "");
+                if(inputRef.current) inputRef.current.focus();
+            }, [step]);
+
+            const handleNext = () => {
+                const newAnswers = { ...answers, [currentQ.id]: input };
+                setAnswers(newAnswers);
+                if (step < QUESTIONS.length - 1) {
+                    setStep(step + 1);
+                } else {
+                    onComplete(newAnswers);
+                }
+            };
+
+            const charCount = input.length;
+            const isOverLimit = charCount > 280;
+
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
+                    <div className="w-full max-w-2xl">
+                        {/* Progress Bar */}
+                        <div className="w-full bg-slate-800 h-1.5 rounded-full mb-12 overflow-hidden">
+                            <div 
+                                className="bg-indigo-500 h-full transition-all duration-500 ease-out"
+                                style={{ width: `${progress}%` }}
+                            ></div>
+                        </div>
+
+                        <div className="glass-panel p-8 md:p-12 rounded-2xl shadow-2xl relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500"></div>
+                            
+                            <div className="mb-8">
+                                <span className="text-indigo-400 font-mono text-xs uppercase tracking-widest mb-2 block">
+                                    Question {step + 1} of {QUESTIONS.length}
+                                </span>
+                                <h2 className="text-2xl md:text-3xl font-bold text-white mb-4">
+                                    {currentQ.title}
+                                </h2>
+                                <p className="text-slate-300 text-lg leading-relaxed mb-2">
+                                    {currentQ.prompt}
+                                </p>
+                                <p className="text-slate-500 text-sm italic">
+                                    Intent: {currentQ.intent}
+                                </p>
+                            </div>
+
+                            <div className="relative">
+                                <textarea
+                                    ref={inputRef}
+                                    value={input}
+                                    onChange={(e) => setInput(e.target.value)}
+                                    className="w-full bg-slate-900/50 border border-slate-700 rounded-lg p-4 text-white placeholder-slate-600 min-h-[120px] resize-none transition-all"
+                                    placeholder="Type your answer here..."
+                                    maxLength={300} // Hard limit slightly higher to allow user to feel the constraint
+                                />
+                                <div className={`absolute bottom-4 right-4 text-xs font-mono ${isOverLimit ? 'text-red-400' : 'text-slate-500'}`}>
+                                    {charCount}/280
+                                </div>
+                            </div>
+
+                            <div className="mt-8 flex justify-end">
+                                <button
+                                    onClick={handleNext}
+                                    disabled={!input.trim() || isOverLimit}
+                                    className={`px-6 py-3 rounded-lg font-semibold flex items-center gap-2 transition-all ${
+                                        !input.trim() || isOverLimit
+                                            ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                            : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20'
+                                    }`}
+                                >
+                                    {step === QUESTIONS.length - 1 ? 'Generate Capsule' : 'Next Question'}
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 3. Generation & Upload Screen
+        const GenerationScreen = ({ answers, onReset }) => {
+            const [status, setStatus] = useState('generating'); // generating, uploading, success, error
+            const [imageUrl, setImageUrl] = useState(null);
+            const [capsuleId] = useState(generateId());
+            const canvasRef = useRef(null);
+
+            useEffect(() => {
+                generateImage();
+            }, []);
+
+            const generateImage = async () => {
+                try {
+                    // 1. Prepare Data
+                    const capsuleData = {
+                        v: 1,
+                        date: new Date().toISOString().split('T')[0],
+                        data: QUESTIONS.map(q => ({
+                            id: q.id,
+                            q: q.title,
+                            a: answers[q.id]
+                        }))
+                    };
+
+                    const jsonString = JSON.stringify(capsuleData);
+                    const compressed = LZString.compressToEncodedURIComponent(jsonString);
+                    
+                    // 2. Draw Canvas (The Polaroid)
+                    const canvas = canvasRef.current;
+                    const ctx = canvas.getContext('2d');
+                    const width = 600;
+                    const height = 800;
+                    canvas.width = width;
+                    canvas.height = height;
+
+                    // Background (Dark Slate)
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(0, 0, width, height);
+
+                    // Decorative Border
+                    ctx.strokeStyle = '#6366f1';
+                    ctx.lineWidth = 10;
+                    ctx.strokeRect(20, 20, width - 40, height - 40);
+
+                    // Header Text
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 30px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.fillText("THE MIRROR", width / 2, 80);
+                    
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '16px Space Mono';
+                    ctx.fillText(`CAPSULE ID: ${capsuleId}`, width / 2, 110);
+                    ctx.fillText(`SEALED: ${capsuleData.date}`, width / 2, 135);
+
+                    // Generate QR Code Data URL
+                    // Note: In a real app, we might use a library to draw QR directly to canvas, 
+                    // but here we create an img element temporarily.
+                    const qrCanvas = document.createElement('canvas');
+                    await new Promise((resolve) => {
+                        // Using the global QRCode constructor from CDN
+                        new QRCode(qrCanvas, {
+                            text: compressed,
+                            width: 300,
+                            height: 300,
+                            colorDark : "#000000",
+                            colorLight : "#ffffff",
+                            correctLevel : QRCode.CorrectLevel.H
+                        });
+                        setTimeout(resolve, 500); // Wait for QR generation
+                    });
+
+                    // Draw QR to main canvas
+                    ctx.drawImage(qrCanvas, 150, 200);
+
+                    // Footer Text
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = '14px Inter';
+                    ctx.fillText("Scan this code in 1 year to see how far you've come.", width / 2, 650);
+                    
+                    ctx.fillStyle = '#475569';
+                    ctx.font = '12px Space Mono';
+                    ctx.fillText("the-mirror.app", width / 2, 750);
+
+                    // 3. Convert to Blob
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    
+                    // 4. Upload (Simulated for this demo, see note below)
+                    await uploadToGitHub(blob, capsuleId);
+
+                } catch (err) {
+                    console.error(err);
+                    setStatus('error');
+                }
+            };
+
+            const uploadToGitHub = async (blob, id) => {
+                setStatus('uploading');
+                
+                // NOTE: In a real deployment, this would be a fetch to your /api/upload Vercel function.
+                // Since this is a static HTML demo, we simulate the success after a delay.
+                // Real code would look like:
+                /*
+                const reader = new FileReader();
+                reader.readAsDataURL(blob);
+                reader.onloadend = async () => {
+                    const base64data = reader.result.split(',')[1];
+                    const res = await fetch('/api/upload', {
+                        method: 'POST',
+                        body: JSON.stringify({ image: base64data, filename: `capsule-${id}.png` })
+                    });
+                    const data = await res.json();
+                    setImageUrl(data.url);
+                }
+                */
+
+                // Simulation
+                setTimeout(() => {
+                    // Create a local object URL for the demo so the user can see the image
+                    const url = URL.createObjectURL(blob);
+                    setImageUrl(url);
+                    setStatus('success');
+                }, 2000);
+            };
+
+            const handleDownload = () => {
+                const link = document.createElement('a');
+                link.download = `mirror-capsule-${capsuleId}.png`;
+                link.href = imageUrl;
+                link.click();
+            };
+
+            const handleCalendar = () => {
+                const event = {
+                    title: 'The Mirror: Time to Reflect',
+                    description: `It's time to look back at your engineering journey.\n\nView your capsule: ${imageUrl || 'Link unavailable'}`,
+                    startTime: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
+                    endTime: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
+                };
+                
+                // Simple .ics generation or Google Calendar link
+                const googleCalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&details=${encodeURIComponent(event.description)}&dates=${event.startTime.replace(/[-:]/g, '').replace(/\.\d{3}/, '')}/${event.endTime.replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`;
+                
+                window.open(googleCalUrl, '_blank');
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-4">
+                    <div className="max-w-4xl w-full grid md:grid-cols-2 gap-12 items-center">
+                        
+                        {/* Left: Visual */}
+                        <div className="flex justify-center">
+                            <div className="relative">
+                                {status !== 'generating' && (
+                                    <canvas 
+                                        ref={canvasRef} 
+                                        className="polaroid-shadow rounded-sm transform -rotate-2 hover:rotate-0 transition-transform duration-500 max-w-full h-auto"
+                                        style={{ maxHeight: '500px' }}
+                                    />
+                                )}
+                                {status === 'generating' && (
+                                    <div className="w-[300px] h-[400px] bg-slate-800 animate-pulse flex items-center justify-center rounded-sm polaroid-shadow">
+                                        <span className="text-slate-500 font-mono">Generating...</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Right: Status & Actions */}
+                        <div>
+                            {status === 'generating' && (
+                                <div className="text-center md:text-left">
+                                    <h2 className="text-3xl font-bold mb-4">Encrypting your thoughts...</h2>
+                                    <p className="text-slate-400">Compressing data and generating secure QR code.</p>
+                                </div>
+                            )}
+
+                            {status === 'uploading' && (
+                                <div className="text-center md:text-left">
+                                    <h2 className="text-3xl font-bold mb-4">Sealing the capsule...</h2>
+                                    <p className="text-slate-400">Uploading to secure storage.</p>
+                                    <div className="mt-6 w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                        <div className="bg-indigo-500 h-full w-1/2 animate-[shimmer_1s_infinite]"></div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {status === 'success' && (
+                                <div className="animate-fade-in">
+                                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20 text-green-400 text-sm font-mono mb-6">
+                                        <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                                        CAPSULE SEALED
+                                    </div>
+                                    <h2 className="text-4xl font-bold mb-4 text-white">You're all set.</h2>
+                                    <p className="text-slate-300 mb-8 text-lg">
+                                        Your time capsule is ready. We've saved your image. 
+                                        Now, set a reminder for 1 year from now so you don't forget to open it.
+                                    </p>
+
+                                    <div className="space-y-4">
+                                        <button 
+                                            onClick={handleCalendar}
+                                            className="w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold text-lg transition-all shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-3"
+                                        >
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                            </svg>
+                                            Set Calendar Reminder
+                                        </button>
+                                        
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <button 
+                                                onClick={handleDownload}
+                                                className="py-3 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded-lg font-medium transition-all"
+                                            >
+                                                Download Image
+                                            </button>
+                                            <button 
+                                                onClick={onReset}
+                                                className="py-3 bg-transparent hover:bg-slate-800 text-slate-400 border border-slate-800 rounded-lg font-medium transition-all"
+                                            >
+                                                Start Over
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="mt-8 p-4 bg-slate-800/50 rounded border border-slate-700/50">
+                                        <p className="text-xs text-slate-500 font-mono break-all">
+                                            URL: {imageUrl}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. Scanner / Reader Screen
+        const ScannerScreen = ({ onBack }) => {
+            const [mode, setMode] = useState('input'); // input, scanning, result
+            const [capsuleData, setCapsuleData] = useState(null);
+            const [error, setError] = useState(null);
+            const fileInputRef = useRef(null);
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                setMode('scanning');
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        ctx.drawImage(img, 0, 0);
+                        
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                            inversionAttempts: "dontInvert",
+                        });
+
+                        if (code) {
+                            try {
+                                const decompressed = LZString.decompressFromEncodedURIComponent(code.data);
+                                const data = JSON.parse(decompressed);
+                                setCapsuleData(data);
+                                setMode('result');
+                            } catch (err) {
+                                setError("Invalid QR Code or corrupted data.");
+                                setMode('input');
+                            }
+                        } else {
+                            setError("Could not find QR code in image. Try a clearer photo.");
+                            setMode('input');
+                        }
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            };
+
+            if (mode === 'result' && capsuleData) {
+                return (
+                    <div className="min-h-screen p-4 md:p-8 bg-slate-900">
+                        <div className="max-w-4xl mx-auto">
+                            <div className="flex justify-between items-center mb-12">
+                                <h1 className="text-3xl font-bold text-white">Your Reflection</h1>
+                                <button onClick={onBack} className="text-slate-400 hover:text-white">← Back to Home</button>
+                            </div>
+
+                            <div className="grid gap-8">
+                                {capsuleData.data.map((item, idx) => (
+                                    <div key={idx} className="glass-panel p-8 rounded-xl border-l-4 border-indigo-500">
+                                        <div className="flex justify-between items-start mb-4">
+                                            <h3 className="text-xl font-bold text-indigo-300">{item.q}</h3>
+                                            <span className="text-xs font-mono text-slate-500 bg-slate-800 px-2 py-1 rounded">PAST</span>
+                                        </div>
+                                        <p className="text-2xl text-white font-light leading-relaxed mb-6">
+                                            "{item.a}"
+                                        </p>
+                                        <div className="h-px bg-slate-700 w-full my-4"></div>
+                                        <div className="text-slate-500 text-sm italic">
+                                            You wrote this on {capsuleData.date}.
+                                        </div>
+                                    </div>
+                                ))}
+                                
+                                <div className="text-center mt-12">
+                                    <button 
+                                        onClick={onBack}
+                                        className="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold text-lg shadow-lg shadow-indigo-500/25"
+                                    >
+                                        Create 2027 Capsule
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-4">
+                    <div className="max-w-md w-full glass-panel p-8 rounded-2xl text-center">
+                        <h2 className="text-2xl font-bold mb-2">Open Capsule</h2>
+                        <p className="text-slate-400 mb-8">Upload the Polaroid image you saved previously to view your past answers.</p>
+                        
+                        <input 
+                            type="file" 
+                            accept="image/*" 
+                            ref={fileInputRef}
+                            onChange={handleFileUpload}
+                            className="hidden"
+                        />
+                        
+                        <button
+                            onClick={() => fileInputRef.current.click()}
+                            disabled={mode === 'scanning'}
+                            className="w-full py-4 border-2 border-dashed border-slate-600 hover:border-indigo-500 hover:bg-slate-800/50 rounded-xl transition-all flex flex-col items-center justify-center gap-2 group"
+                        >
+                            {mode === 'scanning' ? (
+                                <span className="text-indigo-400 animate-pulse">Scanning...</span>
+                            ) : (
+                                <>
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-slate-500 group-hover:text-indigo-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    <span className="text-slate-300 font-medium">Click to Upload Image</span>
+                                </>
+                            )}
+                        </button>
+
+                        {error && (
+                            <div className="mt-4 p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded text-sm">
+                                {error}
+                            </div>
+                        )}
+
+                        <button onClick={onBack} className="mt-6 text-slate-500 hover:text-slate-300 text-sm">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Main App Component ---
+        const App = () => {
+            const [view, setView] = useState('landing'); // landing, wizard, generating, scanner
+            const [answers, setAnswers] = useState({});
+
+            const handleStart = () => setView('wizard');
+            const handleScan = () => setView('scanner');
+            
+            const handleWizardComplete = (finalAnswers) => {
+                setAnswers(finalAnswers);
+                setView('generating');
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-900 text-slate-200 selection:bg-indigo-500/30">
+                    {view === 'landing' && (
+                        <LandingScreen onStart={handleStart} onScan={handleScan} />
+                    )}
+                    {view === 'wizard' && (
+                        <QuestionWizard onComplete={handleWizardComplete} />
+                    )}
+                    {view === 'generating' && (
+                        <GenerationScreen 
+                            answers={answers} 
+                            onReset={() => setView('landing')} 
+                        />
+                    )}
+                    {view === 'scanner' && (
+                        <ScannerScreen onBack={() => setView('landing')} />
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
